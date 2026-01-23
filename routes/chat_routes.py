@@ -34,7 +34,7 @@ def register_routes(app: func.FunctionApp) -> None:
             "success": true/false,
             "response": "resposta do chatbot",
             "error_message": "mensagem de erro (se houver)",
-            "session_id": "id da sessão (se fornecido)"
+            "session_id": "id da sessão (se fornecido ou gerado)"
         }
         """
         logging.info('Endpoint /chat recebeu uma requisição')

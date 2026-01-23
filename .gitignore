@@ -38,6 +38,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+CHECKLIST.md
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

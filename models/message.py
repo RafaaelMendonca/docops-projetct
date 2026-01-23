@@ -8,7 +8,7 @@ class UserMessage:
     """Representa uma mensagem do usuário."""
     
     message: str
-    session_id: str
+    session_id: Optional[str] = None
     
     @classmethod
     def from_dict(cls, data: dict) -> 'UserMessage':
@@ -27,12 +27,9 @@ class UserMessage:
         if 'message' not in data:
             raise ValueError("Campo 'message' é obrigatório")
         
-        if 'session_id' not in data:
-            raise ValueError("Campo 'session_id' é obrigatório")
-        
         return cls(
             message=data['message'],
-            session_id=data['session_id']
+            session_id=data.get('session_id')
         )
     
     def to_dict(self) -> dict:

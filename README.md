@@ -1,82 +1,93 @@
 # Azure Function - Chatbot com Arquitetura MVC
 
-Aplicação Azure Function estruturada em camadas (MVC) para processamento de mensagens de chat com integração para modelos Llama.
+Aplicacao Azure Function estruturada em camadas (MVC) para processamento de mensagens de chat com integracao Groq e enriquecimento com Azure AI Search (busca semantica).
 
-## 📁 Estrutura do Projeto
+## Estrutura do Projeto
 
 ```
 docops-project/
-├── function_app.py          # Core da aplicação
-├── config/                  # Configurações
-│   ├── __init__.py
-│   └── settings.py         # Configurações centralizadas
-├── models/                  # Modelos de dados
-│   ├── __init__.py
-│   ├── message.py          # Model de mensagem do usuário
-│   └── response.py         # Model de resposta do chatbot
-├── services/                # Lógica de negócio
-│   ├── __init__.py
-│   ├── validation_service.py  # Validações de mensagens
-│   └── chatbot_service.py     # Integração com chatbot Llama
-├── controllers/             # Orquestração
-│   ├── __init__.py
-│   └── chat_controller.py  # Controller de chat
-└── routes/                  # Rotas HTTP
-    ├── __init__.py
-    └── chat_routes.py      # Endpoint /chat
++-- function_app.py          # Core da aplicacao
++-- config/                  # Configuracoes
+�   +-- __init__.py
+�   +-- settings.py          # Configuracoes centralizadas
++-- models/                  # Modelos de dados
+�   +-- __init__.py
+�   +-- message.py           # Model de mensagem do usuario
+�   +-- response.py          # Model de resposta do chatbot
++-- services/                # Logica de negocio
+�   +-- __init__.py
+�   +-- validation_service.py  # Validacoes de mensagens
+�   +-- chatbot_service.py     # Integracao com Groq + contexto
+�   +-- search_service.py      # Azure AI Search (semantico)
++-- controllers/             # Orquestracao
+�   +-- __init__.py
+�   +-- chat_controller.py  # Controller de chat
++-- routes/                  # Rotas HTTP
+    +-- __init__.py
+    +-- chat_routes.py      # Endpoint /chat
 ```
 
-## 🚀 Endpoint Disponível
+## Endpoint Disponivel
 
 ### POST `/chat`
 
-Processa mensagens de chat através do chatbot.
+Processa mensagens de chat atraves do chatbot.
 
-**Request:**
+Request (primeira mensagem pode vir sem session_id):
 ```json
 {
-    "message": "Olá, como você está?",
-    "session_id": "session456"
+  "message": "Ola, como voce esta?"
 }
 ```
 
-**Response (Sucesso):**
+Request (mensagens seguintes com session_id):
 ```json
 {
-    "success": true,
-    "response": "Olá! Estou bem, obrigado por perguntar. Como posso ajudá-lo?",
-    "session_id": "session456"
+  "message": "Continuar a conversa",
+  "session_id": "session-uuid"
 }
 ```
 
-**Response (Erro de Validação):**
+Response (Sucesso):
 ```json
 {
-    "success": false,
-    "response": "",
-    "error_message": "Mensagem não pode exceder 4000 caracteres. Tamanho atual: 5000"
+  "success": true,
+  "response": "Resposta do chatbot",
+  "session_id": "session-uuid"
 }
 ```
 
-## ⚙️ Configurações
+Response (Erro de Validacao):
+```json
+{
+  "success": false,
+  "response": "",
+  "error_message": "Mensagem nao pode exceder 4000 caracteres. Tamanho atual: 5000"
+}
+```
 
-As configurações estão centralizadas em `config/settings.py`:
+## Configuracoes
 
-### Validação de Mensagens
-- `MIN_MESSAGE_LENGTH`: Tamanho mínimo (padrão: 1)
-- `MAX_MESSAGE_LENGTH`: Tamanho máximo (padrão: 4000)
+As configuracoes estao centralizadas em `config/settings.py`.
 
-### Chatbot (Modelos Llama)
-- `CHATBOT_MODEL`: Modelo a ser usado (padrão: "llama-3.3-70b-versatile")
-- `CHATBOT_TEMPERATURE`: Temperatura (padrão: 0.7)
-- `CHATBOT_MAX_TOKENS`: Máximo de tokens (padrão: 1024)
-- `CHATBOT_TOP_P`: Top P (padrão: 1.0)
-- `GROQ_API_KEY`: Chave da API Groq (obrigatório - configurar no local.settings.json)
-- `CHATBOT_API_URL`: URL da API (padrão: https://api.groq.com/openai/v1/chat/completions)
+### Chatbot (Groq)
+- `CHATBOT_MODEL`
+- `CHATBOT_TEMPERATURE`
+- `CHATBOT_MAX_TOKENS`
+- `CHATBOT_TOP_P`
+- `GROQ_API_KEY`
+- `CHATBOT_API_URL`
 
-### Variáveis de Ambiente
+### Azure AI Search (semantico)
+- `AZURE_SEARCH_ENDPOINT`
+- `AZURE_SEARCH_KEY`
+- `AZURE_SEARCH_INDEX`
+- `AZURE_SEARCH_SEMANTIC_CONFIG` (default: rag-1768959995543-semantic-configuration)
+- `AZURE_SEARCH_TOP_K`
 
-Configure no arquivo `local.settings.json`:
+### Variaveis de Ambiente
+
+Configure no arquivo `local.settings.json` (local) ou App Settings (Azure):
 
 ```json
 {
@@ -89,200 +100,69 @@ Configure no arquivo `local.settings.json`:
     "CHATBOT_TEMPERATURE": "0.7",
     "CHATBOT_MAX_TOKENS": "1024",
     "CHATBOT_TOP_P": "1.0",
+    "AZURE_SEARCH_ENDPOINT": "https://<seu-servico>.search.windows.net",
+    "AZURE_SEARCH_KEY": "sua-chave-search-aqui",
+    "AZURE_SEARCH_INDEX": "seu-indice",
+    "AZURE_SEARCH_SEMANTIC_CONFIG": "nome-da-config",
+    "AZURE_SEARCH_TOP_K": "5",
     "languageWorkers__python__defaultExecutablePath": "C:\\Users\\SEU_USUARIO\\caminho\\para\\.venv\\Scripts\\python.exe"
   }
 }
 ```
 
-## 🔧 Validações Implementadas
+## Validacoes Implementadas
 
-O `ValidationService` implementa as seguintes validações:
+### Mensagens
+- Nao podem ser vazias
+- Tamanho minimo: 1
+- Tamanho maximo: 4000
 
-### Validações de Mensagem
-1. ✅ **Mensagem não nula**: Verifica se a mensagem não é `None`
-2. ✅ **Mensagem não vazia**: Verifica se a mensagem (após trim) não está vazia
-3. ✅ **Tamanho mínimo**: Verifica se atende ao tamanho mínimo configurado (1 caractere)
-4. ✅ **Tamanho máximo**: Verifica se não excede o tamanho máximo configurado (4000 caracteres)
+### Session ID
+- Se informado, deve ter 3 a 100 caracteres
+- Se nao informado na primeira mensagem, o backend gera um UUID
 
-### Validações de Session ID
-1. ✅ **Session ID não nulo**: Verifica se o session_id não é `None`
-2. ✅ **Session ID não vazio**: Verifica se o session_id (após trim) não está vazio
-3. ✅ **Tamanho mínimo**: Verifica se tem pelo menos 3 caracteres
-4. ✅ **Tamanho máximo**: Verifica se não excede 100 caracteres
+## Integracao com Azure AI Search
 
-## 🤖 Integração com Chatbot Llama
+- Busca semantica no campo `chunk`
+- Retorna `chunk`, `title`, `parent_id`, `chunk_id`
+- Contexto e injetado no prompt do chatbot
 
-✅ **Chatbot totalmente implementado e funcional!**
+## Exemplos de Uso
 
-O `ChatbotService` está integrado com a API Groq usando o modelo **llama-3.3-70b-versatile**.
-
-### Funcionalidades Implementadas
-
-- ✅ Chamadas à API Groq com autenticação
-- ✅ Gerenciamento de histórico de conversação por session_id
-- ✅ Tratamento completo de erros (timeout, HTTP errors, connection errors)
-- ✅ Configuração via variáveis de ambiente
-- ✅ Timeout de 30 segundos por request
-
-### Exemplo de Uso Interno
-
-O chatbot é chamado automaticamente pelo `ChatController` quando uma mensagem é enviada para o endpoint `/chat`.
-
-### Formato de Mensagens
-
-O chatbot usa o formato padrão de mensagens compatível com a API OpenAI:
-
-```python
-[
-    {
-        "role": "system",
-        "content": "Você é um assistente útil e prestativo."
-    },
-    {
-        "role": "user",
-        "content": "Mensagem do usuário"
-    }
-]
-```
-
-## 📝 Exemplos de Uso
-
-### Exemplo 1: Mensagem Simples
+### Primeira mensagem (sem session_id)
 ```bash
-curl -X POST http://localhost:7071/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Olá!"}'
+curl.exe -X POST http://localhost:7071/api/chat -H "Content-Type: application/json" -d "{\"message\": \"Ola!\"}"
 ```
 
-### Exemplo 2: Mensagem Completa (Session ID Obrigatório)
+### Mensagem com session_id
 ```bash
-curl -X POST http://localhost:7071/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Qual é a capital do Brasil?",
-    "session_id": "abc123"
-  }'
+curl.exe -X POST http://localhost:7071/api/chat -H "Content-Type: application/json" -d "{\"message\": \"Continuar\", \"session_id\": \"session-uuid\"}"
 ```
 
-### Exemplo 3: Mensagem Vazia (Erro)
-```bash
-curl -X POST http://localhost:7071/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": ""}'
-```
+## Executando Localmente
 
-Resposta:
-```json
-{
-    "success": false,
-    "response": "",
-    "error_message": "Erro de validação: Mensagem não pode estar vazia"
-}
-```
-
-### Exemplo 4: Mensagem Muito Longa (Erro)
-```bash
-curl -X POST http://localhost:7071/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "mensagem com mais de 4000 caracteres..."}'
-```
-
-### Exemplo 5: Session ID Vazio (Erro)
-```bash
-curl -X POST http://localhost:7071/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Olá!",
-    "session_id": ""
-  }'
-```
-
-Resposta:
-```json
-{
-    "success": false,
-    "response": "",
-    "error_message": "Erro de validação: Session ID não pode estar vazio"
-}
-```
-
-### Exemplo 6: Session ID Muito Curto (Erro)
-```bash
-curl -X POST http://localhost:7071/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Olá!",
-    "session_id": "ab"
-  }'
-```
-
-Resposta:
-```json
-{
-    "success": false,
-    "response": "",
-    "error_message": "Erro de validação: Session ID deve ter pelo menos 3 caracteres"
-}
-```
-
-## 🏃 Executando Localmente
-
-1. **Instalar dependências no Python do sistema:**
+1. Instalar dependencias:
 ```bash
 pip install -r requirements.txt
 ```
 
-2. **Configurar variáveis de ambiente** em `local.settings.json`
-   - Adicione sua `GROQ_API_KEY`
-   - Configure o caminho do Python da venv em `languageWorkers__python__defaultExecutablePath`
+2. Configurar variaveis de ambiente em `local.settings.json`
 
-3. **Executar a função:**
+3. Executar a funcao:
 ```bash
 func start
 ```
 
-4. **Testar o endpoint (Windows):**
-```bash
-curl.exe -X POST http://localhost:7071/api/chat -H "Content-Type: application/json" -d "{\"message\": \"Olá! Como você está?\", \"session_id\": \"session123\"}"
-```
+## Melhorias Futuras
 
-Ou use o arquivo de teste:
-```bash
-curl.exe -X POST http://localhost:7071/api/chat -H "Content-Type: application/json" -d "@test_request.json"
-```
+1. Persistencia de historico (Redis/Cosmos)
+2. Autenticacao e autorizacao
+3. Rate limiting
 
-## 🎯 Melhorias Futuras
-
-1. **Adicionar persistência:**
-   - Implementar banco de dados para histórico de conversas
-   - Substituir `conversation_history` em memória por Redis ou MongoDB
-
-2. **Segurança:**
-   - Adicionar autenticação e autorização
-   - Implementar rate limiting
-   - Validação adicional de inputs
-
-3. **Monitoramento:**
-   - Adicionar Application Insights
-   - Métricas de uso e performance
-   - Alertas de erro
-
-## 📚 Arquitetura
-
-### Fluxo de Requisição
+## Arquitetura
 
 ```
-Request → chat_routes.py → ChatController → ValidationService
-                                          ↓
-                                    ChatbotService
-                                          ↓
-                                      Response
+Request -> chat_routes.py -> ChatController -> ValidationService
+                                      |-> SearchService (Azure AI Search)
+                                      |-> ChatbotService (Groq)
 ```
-
-### Responsabilidades
-
-- **Routes**: Recebe requisições HTTP e retorna respostas
-- **Controllers**: Orquestra o fluxo entre services
-- **Services**: Implementa lógica de negócio
-- **Models**: Define estrutura de dados
-- **Config**: Centraliza configurações

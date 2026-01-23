@@ -1,5 +1,6 @@
 """Controller responsável por orquestrar o fluxo de chat."""
 import logging
+import uuid
 from models.message import UserMessage
 from models.response import ChatResponse
 from services.validation_service import ValidationService, ValidationError
@@ -36,9 +37,13 @@ class ChatController:
             self.logger.info("Validando mensagem do usuário")
             self.validation_service.validate_message(user_message.message)
             
-            # 2. Validar session_id
-            self.logger.info("Validando session_id")
-            self.validation_service.validate_session_id(user_message.session_id)
+            # 2. Garantir session_id (gera se não veio)
+            if not user_message.session_id:
+                user_message.session_id = str(uuid.uuid4())
+                self.logger.info(f"Session ID gerado: {user_message.session_id}")
+            else:
+                self.logger.info("Validando session_id")
+                self.validation_service.validate_session_id(user_message.session_id)
             
             # 3. Processar com o chatbot
             self.logger.info("Enviando mensagem para o chatbot")
