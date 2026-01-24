@@ -1,4 +1,4 @@
-"""Service do chatbot - Esqueleto para integraÃ§Ã£o com modelos Llama."""
+"""Service do chatbot - Esqueleto para integração com modelos Llama."""
 import logging
 import requests
 from typing import Dict, List, Optional
@@ -9,10 +9,10 @@ from services.search_service import SearchService
 
 class ChatbotService:
     """
-    Service responsÃ¡vel por processar mensagens atravÃ©s do chatbot.
+    Service responsável por processar mensagens através do chatbot.
 
-    Este Ã© um esqueleto preparado para integraÃ§Ã£o com modelos Llama
-    (Groq, Ollama, ou outros provedores de API compatÃ­veis).
+    Este é um esqueleto preparado para integração com modelos Llama
+    (Groq, Ollama, ou outros provedores de API compatíveis).
     """
 
     def __init__(self):
@@ -25,7 +25,7 @@ class ChatbotService:
         self.api_key = Settings.CHATBOT_API_KEY
         self.api_url = Settings.CHATBOT_API_URL
 
-        # HistÃ³rico de conversaÃ§Ã£o (pode ser implementado com banco de dados)
+        # Histórico de conversação (pode ser implementado com banco de dados)
         self.conversation_history: Dict[str, List[Dict]] = {}
 
         # Azure AI Search (opcional)
@@ -37,26 +37,26 @@ class ChatbotService:
 
     def process_message(self, message: str, session_id: str) -> str:
         """
-        Processa uma mensagem do usuÃ¡rio e retorna a resposta do chatbot.
+        Processa uma mensagem do usuário e retorna a resposta do chatbot.
 
         Args:
-            message: Mensagem do usuÃ¡rio
-            session_id: ID da sessÃ£o para manter contexto
+            message: Mensagem do usuário
+            session_id: ID da sessão para manter contexto
 
         Returns:
             Resposta do chatbot
 
         Note:
-            Este Ã© um mÃ©todo placeholder. Implemente a lÃ³gica de chamada
-            Ã  API do modelo Llama escolhido (Groq, Ollama, etc.)
+            Este é um método placeholder. Implemente a lógica de chamada
+            à API do modelo Llama escolhido (Groq, Ollama, etc.)
         """
-        self.logger.info(f"Processando mensagem para sessÃ£o: {session_id}")
+        self.logger.info(f"Processando mensagem para sessão: {session_id}")
 
         # 1. Preparar mensagens no formato esperado (com contexto, se houver)
         context = self._build_context(message)
         messages = self._prepare_messages(message, session_id, context)
 
-        # 2. Fazer chamada Ã  API (implementar quando escolher o modelo)
+        # 2. Fazer chamada à API (implementar quando escolher o modelo)
         response = self._call_llama_api(messages)
 
         # 3. Extrair e retornar resposta
@@ -67,24 +67,24 @@ class ChatbotService:
         Prepara as mensagens no formato esperado pelos modelos Llama.
 
         Args:
-            message: Mensagem atual do usuÃ¡rio
-            session_id: ID da sessÃ£o
+            message: Mensagem atual do usuário
+            session_id: ID da sessão
 
         Returns:
             Lista de mensagens formatadas
         """
-        # Formato padrÃ£o para modelos Llama (compatÃ­vel com OpenAI Chat API)
-        system_prompt = "VocÃª Ã© um assistente Ãºtil e prestativo."
+        # Formato padrão para modelos Llama (compatível com OpenAI Chat API)
+        system_prompt = "Você é um assistente útil e prestativo."
         if context:
             system_prompt += (
                 "\nUse o contexto abaixo para responder. "
-                "Se a resposta nÃ£o estiver no contexto, diga que nÃ£o encontrou."
+                "Se a resposta não estiver no contexto, diga que não encontrou."
                 f"\n\nContexto:\n{context}"
             )
 
         messages = [{"role": "system", "content": system_prompt}]
 
-        # Adicionar histÃ³rico se existir
+        # Adicionar histórico se existir
         if session_id in self.conversation_history:
             messages.extend(self.conversation_history[session_id])
 
@@ -109,7 +109,7 @@ class ChatbotService:
 
         parts: List[str] = []
         for idx, item in enumerate(results, start=1):
-            title = item.get("title") or "Sem tÃ­tulo"
+            title = item.get("title") or "Sem título"
             chunk = item.get("chunk") or ""
             parts.append(f"[{idx}] {title}\n{chunk}")
 
@@ -117,7 +117,7 @@ class ChatbotService:
 
     def _call_llama_api(self, messages: List[Dict]) -> str:
         """
-        Faz a chamada Ã  API do modelo Llama via Groq.
+        Faz a chamada à API do modelo Llama via Groq.
 
         Args:
             messages: Lista de mensagens formatadas
@@ -126,13 +126,13 @@ class ChatbotService:
             Resposta do modelo
 
         Raises:
-            Exception: Se houver erro na chamada Ã  API
+            Exception: Se houver erro na chamada à API
         """
         self.logger.info(f"Chamando API Groq com modelo: {self.model}")
 
-        # Verificar se a API key estÃ¡ configurada
+        # Verificar se a API key está configurada
         if not self.api_key:
-            error_msg = "GROQ_API_KEY nÃ£o configurada. Configure a chave no arquivo .env"
+            error_msg = "GROQ_API_KEY não configurada. Configure a chave no arquivo .env"
             self.logger.error(error_msg)
             raise ValueError(error_msg)
 
@@ -149,7 +149,7 @@ class ChatbotService:
         }
 
         try:
-            # Fazer chamada Ã  API
+            # Fazer chamada à API
             self.logger.debug(f"Enviando request para: {self.api_url}")
             response = requests.post(self.api_url, json=payload, headers=headers, timeout=30)
 
@@ -174,7 +174,7 @@ class ChatbotService:
             raise Exception(error_msg)
 
         except requests.exceptions.RequestException as e:
-            error_msg = f"Erro de conexÃ£o ao chamar API Groq: {str(e)}"
+            error_msg = f"Erro de conexão ao chamar API Groq: {str(e)}"
             self.logger.error(error_msg)
             raise Exception(error_msg)
 
@@ -185,12 +185,12 @@ class ChatbotService:
 
     def add_to_history(self, session_id: str, role: str, content: str) -> None:
         """
-        Adiciona uma mensagem ao histÃ³rico da conversaÃ§Ã£o.
+        Adiciona uma mensagem ao histórico da conversação.
 
         Args:
-            session_id: ID da sessÃ£o
+            session_id: ID da sessão
             role: Papel (user, assistant, system)
-            content: ConteÃºdo da mensagem
+            content: Conteúdo da mensagem
         """
         if session_id not in self.conversation_history:
             self.conversation_history[session_id] = []
@@ -199,11 +199,11 @@ class ChatbotService:
 
     def clear_history(self, session_id: str) -> None:
         """
-        Limpa o histÃ³rico de uma sessÃ£o.
+        Limpa o histórico de uma sessão.
 
         Args:
-            session_id: ID da sessÃ£o
+            session_id: ID da sessão
         """
         if session_id in self.conversation_history:
             del self.conversation_history[session_id]
-            self.logger.info(f"HistÃ³rico limpo para sessÃ£o: {session_id}")
+            self.logger.info(f"Histórico limpo para sessão: {session_id}")
